@@ -76,16 +76,27 @@ export default function DashboardOverview() {
 
   if (loading && !data) {
     return (
-      <div className="flex items-center justify-center h-64 text-sm text-slate-500">
-        Loading cloud telemetry & ML analytics...
+      <div className="flex flex-col items-center justify-center h-64 gap-3 text-sm text-slate-600">
+        <RefreshCw className="w-6 h-6 text-emerald-600 animate-spin" />
+        <span>Loading cloud telemetry & ML analytics...</span>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
-        Failed to load dashboard: {error}
+      <div className="p-5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 space-y-3">
+        <div className="font-semibold">Failed to load dashboard: {error}</div>
+        <p className="text-xs text-red-700">
+          Ensure the FastAPI backend is reachable at <code className="px-1 py-0.5 bg-red-100 rounded">/api/dashboard</code> (or configured via <code className="px-1 py-0.5 bg-red-100 rounded">VITE_API_BASE_URL</code>).
+        </p>
+        <button
+          onClick={fetchDashboard}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Retry
+        </button>
       </div>
     );
   }
@@ -178,24 +189,45 @@ export default function DashboardOverview() {
       {/* 7 Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
         <KpiCard
-          title={`Cloud Spend (${days}d)`}
-          value={`$${ov.total_cloud_expenses.toLocaleString()}`}
-          subtitle="Simulated period total"
-          icon={DollarSign}
+          title="Total Cloud Resources"
+          value={ov.total_active_servers}
+          subtitle="Active monitored nodes"
+          icon={Server}
           accent="navy"
         />
         <KpiCard
-          title="Est. Monthly Spend"
+          title="Estimated Monthly Cost"
           value={`$${ov.estimated_monthly_expenses.toLocaleString()}`}
           subtitle="730 hrs/mo run-rate"
           icon={DollarSign}
           accent="blue"
         />
         <KpiCard
-          title="Active Servers"
-          value={ov.total_active_servers}
-          subtitle="Monitored nodes"
-          icon={Server}
+          title="Potential Cost Savings"
+          value={`$${ov.estimated_potential_savings.toLocaleString()}/mo`}
+          subtitle="Est. simulated savings"
+          icon={TrendingDown}
+          accent="emerald"
+        />
+        <KpiCard
+          title="Average CPU Usage"
+          value={`${ov.avg_cpu_utilization}%`}
+          subtitle="Across selected scope"
+          icon={Cpu}
+          accent="blue"
+        />
+        <KpiCard
+          title="Average RAM Usage"
+          value={`${ov.avg_ram_utilization}%`}
+          subtitle="Memory utilization"
+          icon={HardDrive}
+          accent="blue"
+        />
+        <KpiCard
+          title={`Cloud Spend (${days}d)`}
+          value={`$${ov.total_cloud_expenses.toLocaleString()}`}
+          subtitle="Simulated period total"
+          icon={DollarSign}
           accent="navy"
         />
         <KpiCard
@@ -204,27 +236,6 @@ export default function DashboardOverview() {
           subtitle="Multi-factor check"
           icon={PauseCircle}
           accent="amber"
-        />
-        <KpiCard
-          title="Avg CPU Usage"
-          value={`${ov.avg_cpu_utilization}%`}
-          subtitle="Across selected scope"
-          icon={Cpu}
-          accent="blue"
-        />
-        <KpiCard
-          title="Avg RAM Usage"
-          value={`${ov.avg_ram_utilization}%`}
-          subtitle="Memory utilization"
-          icon={HardDrive}
-          accent="blue"
-        />
-        <KpiCard
-          title="Potential Savings"
-          value={`$${ov.estimated_potential_savings.toLocaleString()}/mo`}
-          subtitle="Est. simulated savings"
-          icon={TrendingDown}
-          accent="emerald"
         />
       </div>
 

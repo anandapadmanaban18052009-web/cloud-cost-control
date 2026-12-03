@@ -1,3 +1,5 @@
-from fastapi import FastAPI
+"""Vercel / Uvicorn root entrypoint exposing the FastAPI application."""
 
-app = FastAPI()
+from app.main import app
+
+__all__ = ["app"]

@@ -58,7 +58,7 @@ export default function Layout({
 
       {/* Dark Navy Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#0B132B] text-slate-200 flex flex-col transition-transform duration-200 ${
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-68 shrink-0 bg-[#0B132B] text-slate-200 flex flex-col transition-transform duration-200 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -88,15 +88,15 @@ export default function Layout({
               <button
                 key={item.id}
                 onClick={() => handleNav(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium text-left transition cursor-pointer ${
                   active
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-300 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex items-center gap-3 min-w-0">
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="whitespace-nowrap">{item.label}</span>
                 </span>
                 {item.id === 'alerts' && alertCount > 0 && (
                   <span

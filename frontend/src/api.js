@@ -1,15 +1,23 @@
-const API_BASE = '/api';
+const RAW_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE = RAW_BASE.replace(/\/+$/, '');
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
+  const url = `${API_BASE}${path}`;
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+  } catch (networkErr) {
+    throw new Error(`Network error reaching ${url}: ${networkErr.message}`);
+  }
+
   if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
+    let msg = `${res.status} ${res.statusText || 'Request failed'}`.trim();
     try {
       const data = await res.json();
-      if (data?.detail) msg = data.detail;
+      if (data?.detail) msg = `${data.detail} (HTTP ${res.status} at ${path})`;
     } catch {
       // ignore non-json error body
     }

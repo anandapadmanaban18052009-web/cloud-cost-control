@@ -1,10 +1,25 @@
 """SQLite database setup and helper utilities for Smart Cloud Cost Guardian."""
 
+import os
+import shutil
 import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 
-DB_PATH = Path(__file__).resolve().parent.parent / "cloud_guardian.db"
+BUNDLED_DB_PATH = Path(__file__).resolve().parent.parent / "cloud_guardian.db"
+
+
+def _resolve_db_path() -> Path:
+    """Use /tmp on read-only serverless environments (e.g. Vercel), otherwise local file."""
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        tmp_db = Path("/tmp/cloud_guardian.db")
+        if not tmp_db.exists() and BUNDLED_DB_PATH.exists():
+            shutil.copy2(BUNDLED_DB_PATH, tmp_db)
+        return tmp_db
+    return BUNDLED_DB_PATH
+
+
+DB_PATH = _resolve_db_path()
 
 
 def get_connection() -> sqlite3.Connection:

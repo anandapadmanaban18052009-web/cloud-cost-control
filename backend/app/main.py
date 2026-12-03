@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .database import init_db
+from .database import init_db, db_session
 from .pricing import seed_catalog_if_empty, get_catalog, update_instance_rate, HOURS_PER_MONTH
 from .simulator_data import seed_simulated_data_if_empty, SimulatedCloudProvider
 from .ml_predictor import (
@@ -36,8 +36,13 @@ def _bootstrap_all(force_reset: bool = False) -> None:
     seed_catalog_if_empty()
     seed_simulated_data_if_empty(force_reset=force_reset)
     clear_prediction_cache()
-    generate_recommendations(provider, preserve_reviews=not force_reset)
-    generate_alerts(provider)
+    with db_session() as conn:
+        rec_count = conn.execute("SELECT COUNT(*) FROM recommendations").fetchone()[0]
+        alert_count = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+    if force_reset or rec_count == 0:
+        generate_recommendations(provider, preserve_reviews=not force_reset)
+    if force_reset or alert_count == 0:
+        generate_alerts(provider)
 
 
 @asynccontextmanager
