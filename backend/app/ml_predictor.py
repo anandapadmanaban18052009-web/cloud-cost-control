@@ -5,13 +5,15 @@ real MAE and R² on a chronological holdout test split, compares predicted vs
 actual usage, and forecasts upcoming 48-hour CPU and RAM demand.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+import json
 from typing import Dict, Any, List, Optional
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
 
+from .database import db_session
 from .simulator_data import SimulatedCloudProvider
 
 FEATURE_COLS = [
@@ -34,6 +36,11 @@ _PREDICTION_CACHE: Dict[str, Dict[str, Any]] = {}
 
 def clear_prediction_cache() -> None:
     _PREDICTION_CACHE.clear()
+    try:
+        with db_session() as conn:
+            conn.execute("DELETE FROM ml_predictions_cache")
+    except Exception:
+        pass
 
 
 def _build_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
@@ -62,8 +69,21 @@ def train_and_predict_server(
     forecast_hours: int = 48,
     use_cache: bool = True,
 ) -> Dict[str, Any]:
-    if use_cache and server_id in _PREDICTION_CACHE and forecast_hours == 48:
-        return _PREDICTION_CACHE[server_id]
+    if use_cache and forecast_hours == 48:
+        if server_id in _PREDICTION_CACHE:
+            return _PREDICTION_CACHE[server_id]
+        try:
+            with db_session() as conn:
+                row = conn.execute(
+                    "SELECT payload_json FROM ml_predictions_cache WHERE server_id = ?",
+                    (server_id,),
+                ).fetchone()
+                if row:
+                    cached = json.loads(row["payload_json"])
+                    _PREDICTION_CACHE[server_id] = cached
+                    return cached
+        except Exception:
+            pass
 
     servers = provider.list_servers(server_id=server_id)
     if not servers:
@@ -89,10 +109,10 @@ def train_and_predict_server(
     y_ram_test = test_df["ram_pct"]
 
     cpu_model = RandomForestRegressor(
-        n_estimators=50, max_depth=8, min_samples_leaf=3, random_state=42, n_jobs=1
+        n_estimators=20, max_depth=7, min_samples_leaf=3, random_state=42, n_jobs=1
     )
     ram_model = RandomForestRegressor(
-        n_estimators=50, max_depth=8, min_samples_leaf=3, random_state=42, n_jobs=1
+        n_estimators=20, max_depth=7, min_samples_leaf=3, random_state=42, n_jobs=1
     )
 
     cpu_model.fit(X_train, y_cpu_train)
@@ -110,10 +130,10 @@ def train_and_predict_server(
     # Retrain on full dataset for forward 48h forecasting
     X_full = feat_df[FEATURE_COLS]
     cpu_model_full = RandomForestRegressor(
-        n_estimators=50, max_depth=8, min_samples_leaf=3, random_state=42, n_jobs=1
+        n_estimators=20, max_depth=7, min_samples_leaf=3, random_state=42, n_jobs=1
     )
     ram_model_full = RandomForestRegressor(
-        n_estimators=50, max_depth=8, min_samples_leaf=3, random_state=42, n_jobs=1
+        n_estimators=20, max_depth=7, min_samples_leaf=3, random_state=42, n_jobs=1
     )
     cpu_model_full.fit(X_full.values, feat_df["cpu_pct"].values)
     ram_model_full.fit(X_full.values, feat_df["ram_pct"].values)
@@ -257,6 +277,18 @@ def train_and_predict_server(
 
     if forecast_hours == 48:
         _PREDICTION_CACHE[server_id] = result
+        try:
+            now_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            with db_session() as conn:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO ml_predictions_cache (server_id, payload_json, updated_at)
+                    VALUES (?, ?, ?)
+                    """,
+                    (server_id, json.dumps(result), now_str),
+                )
+        except Exception:
+            pass
     return result
 
 

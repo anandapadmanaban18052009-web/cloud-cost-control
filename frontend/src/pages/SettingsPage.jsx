@@ -1,35 +1,54 @@
 import React, { useEffect, useState } from 'react';
 import { Settings, RotateCcw, Save, Cloud, CheckCircle2 } from 'lucide-react';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner } from '../components/FeedbackStates';
 
 export default function SettingsPage({ onDataChanged }) {
   const [catalog, setCatalog] = useState([]);
   const [rates, setRates] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [savingId, setSavingId] = useState(null);
   const [resetting, setResetting] = useState(false);
   const [message, setMessage] = useState('');
 
-  const load = async () => {
-    const res = await api.getPricing();
-    setCatalog(res.catalog || []);
-    const map = {};
-    for (const item of res.catalog || []) {
-      map[item.instance_type] = item.hourly_rate;
+  const load = async (force = false) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.getPricing(force);
+      setCatalog(res.catalog || []);
+      const map = {};
+      for (const item of res.catalog || []) {
+        map[item.instance_type] = item.hourly_rate;
+      }
+      setRates(map);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-    setRates(map);
   };
 
   useEffect(() => {
-    load();
+    load(false);
   }, []);
 
   const handleSaveRate = async (instanceType) => {
+    const val = Number(rates[instanceType]);
+    if (!Number.isFinite(val) || val <= 0) {
+      setError(`Hourly rate for ${instanceType} must be a positive number.`);
+      return;
+    }
     setSavingId(instanceType);
     setMessage('');
+    setError('');
     try {
-      await api.updatePricingRate(instanceType, Number(rates[instanceType]));
+      await api.updatePricingRate(instanceType, val);
       setMessage(`Updated simulated hourly rate for ${instanceType} and recalculated recommendations.`);
       onDataChanged?.();
+    } catch (err) {
+      setError(err.message);
     } finally {
       setSavingId(null);
     }
@@ -38,15 +57,26 @@ export default function SettingsPage({ onDataChanged }) {
   const handleReset = async () => {
     setResetting(true);
     setMessage('');
+    setError('');
     try {
       await api.resetSimulation();
-      await load();
+      await load(true);
       setMessage('Simulated 30-day telemetry, ML predictions, recommendations, and alerts have been reset.');
       onDataChanged?.();
+    } catch (err) {
+      setError(err.message);
     } finally {
       setResetting(false);
     }
   };
+
+  if (loading && catalog.length === 0) {
+    return <PageSkeleton cards={2} charts={0} />;
+  }
+
+  if (error && catalog.length === 0) {
+    return <ErrorBanner title="Failed to load settings" message={error} onRetry={() => load(true)} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -57,6 +87,9 @@ export default function SettingsPage({ onDataChanged }) {
         </p>
       </div>
 
+      {error && (
+        <ErrorBanner title="Action failed" message={error} onRetry={() => load(true)} />
+      )}
       {message && (
         <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />

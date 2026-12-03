@@ -11,6 +11,7 @@ import {
   Legend,
 } from 'recharts';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner, EmptyState } from '../components/FeedbackStates';
 
 const HEALTH_BADGES = {
   Healthy: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -27,18 +28,26 @@ export default function ServerMonitoring() {
   const [selected, setSelected] = useState(null);
   const [category, setCategory] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadServers = async (force = false) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.getServers({ days: 7, category, force });
+      setServers(res.servers);
+      if (res.servers.length > 0 && !res.servers.find((s) => s.id === selected?.id)) {
+        setSelected(res.servers[0]);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setLoading(true);
-    api
-      .getServers({ days: 7, category })
-      .then((res) => {
-        setServers(res.servers);
-        if (res.servers.length > 0 && !res.servers.find((s) => s.id === selected?.id)) {
-          setSelected(res.servers[0]);
-        }
-      })
-      .finally(() => setLoading(false));
+    loadServers(false);
   }, [category]);
 
   const categories = ['ALL', 'Web / API', 'Database', 'Cache / Queue', 'Analytics / ML', 'Batch / Worker', 'Staging / Dev'];
@@ -66,8 +75,12 @@ export default function ServerMonitoring() {
         </select>
       </div>
 
-      {loading ? (
-        <div className="text-sm text-slate-500 py-12 text-center">Loading virtual servers...</div>
+      {loading && servers.length === 0 ? (
+        <PageSkeleton cards={4} charts={1} />
+      ) : error && servers.length === 0 ? (
+        <ErrorBanner title="Failed to load server monitoring" message={error} onRetry={() => loadServers(true)} />
+      ) : servers.length === 0 ? (
+        <EmptyState title="No servers match this filter" description="Try selecting All Workload Categories to view the full fleet." />
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">

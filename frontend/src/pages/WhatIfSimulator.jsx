@@ -11,6 +11,7 @@ import {
   Legend,
 } from 'recharts';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner } from '../components/FeedbackStates';
 
 const PRESETS = [
   {
@@ -48,9 +49,11 @@ export default function WhatIfSimulator() {
   const [serverId, setServerId] = useState('ALL');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const runSim = async (nextScenario = scenario, nextUsers = concurrentUsers, nextSrv = serverId) => {
     setLoading(true);
+    setError('');
     try {
       const res = await api.runWhatIf({
         scenario: nextScenario,
@@ -58,6 +61,8 @@ export default function WhatIfSimulator() {
         server_id: nextSrv,
       });
       setResult(res);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -170,7 +175,11 @@ export default function WhatIfSimulator() {
       </div>
 
       {/* Simulation Results KPIs */}
-      {result && (
+      {loading && !result ? (
+        <PageSkeleton cards={4} charts={2} />
+      ) : error && !result ? (
+        <ErrorBanner title="Simulation failed" message={error} onRetry={() => runSim(scenario, concurrentUsers, serverId)} />
+      ) : result && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">

@@ -18,22 +18,44 @@ import {
   Legend,
 } from 'recharts';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner } from '../components/FeedbackStates';
 
 const PIE_COLORS = ['#0B132B', '#10B981', '#0284C7', '#F59E0B', '#6366F1', '#64748B'];
 
 export default function CostAnalysis() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadCosts = async (force = false) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.getCosts(force);
+      setData(res);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    api
-      .getCosts()
-      .then(setData)
-      .finally(() => setLoading(false));
+    loadCosts(false);
   }, []);
 
-  if (loading || !data) {
-    return <div className="py-12 text-center text-sm text-slate-500">Loading cost analysis...</div>;
+  if (loading && !data) {
+    return <PageSkeleton cards={5} charts={2} />;
+  }
+
+  if (error && !data) {
+    return (
+      <ErrorBanner
+        title="Failed to load cost analysis"
+        message={error}
+        onRetry={() => loadCosts(true)}
+      />
+    );
   }
 
   const s = data.summary;

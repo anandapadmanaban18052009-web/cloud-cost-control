@@ -35,7 +35,8 @@ def _bootstrap_all(force_reset: bool = False) -> None:
     init_db()
     seed_catalog_if_empty()
     seed_simulated_data_if_empty(force_reset=force_reset)
-    clear_prediction_cache()
+    if force_reset:
+        clear_prediction_cache()
     with db_session() as conn:
         rec_count = conn.execute("SELECT COUNT(*) FROM recommendations").fetchone()[0]
         alert_count = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
@@ -351,6 +352,13 @@ def get_server_prediction(server_id: str):
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+@app.post("/api/predictions/retrain")
+def retrain_predictions():
+    clear_prediction_cache()
+    preds = get_fleet_predictions(provider)
+    return {"retrained_servers": len(preds)}
+
+
 @app.get("/api/recommendations")
 def get_recommendations_api(status: str = Query("ALL")):
     recs = list_recommendations(status=status)
@@ -424,7 +432,7 @@ def get_cost_analysis():
     ]
 
     weekly = (
-        df.assign(week=df["dt"].dt.to_period("W").apply(lambda p: str(p.start_time.date())))
+        df.assign(week=df["dt"].dt.tz_localize(None).dt.to_period("W").apply(lambda p: str(p.start_time.date())))
         .groupby("week")["hourly_cost"]
         .sum()
         .reset_index()

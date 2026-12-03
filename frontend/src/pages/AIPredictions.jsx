@@ -13,31 +13,52 @@ import {
   Legend,
 } from 'recharts';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner, EmptyState } from '../components/FeedbackStates';
 
 export default function AIPredictions() {
   const [predictions, setPredictions] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadPredictions = async (force = false) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.getPredictions('ALL', force);
+      setPredictions(res.predictions || []);
+      if (res.predictions?.length > 0 && !selectedId) {
+        setSelectedId(res.predictions[0].server_id);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setLoading(true);
-    api
-      .getPredictions()
-      .then((res) => {
-        setPredictions(res.predictions || []);
-        if (res.predictions?.length > 0) {
-          setSelectedId(res.predictions[0].server_id);
-        }
-      })
-      .finally(() => setLoading(false));
+    loadPredictions(false);
   }, []);
 
-  if (loading) {
-    return <div className="py-12 text-center text-sm text-slate-500">Training Scikit-learn models on telemetry...</div>;
+  if (loading && predictions.length === 0) {
+    return <PageSkeleton cards={4} charts={2} />;
+  }
+
+  if (error && predictions.length === 0) {
+    return (
+      <ErrorBanner
+        title="Failed to load AI predictions"
+        message={error}
+        onRetry={() => loadPredictions(true)}
+      />
+    );
   }
 
   const current = predictions.find((p) => p.server_id === selectedId) || predictions[0];
-  if (!current) return null;
+  if (!current) {
+    return <EmptyState title="No predictions available" description="Telemetry data is required to generate ML forecasts." />;
+  }
 
   const actualVsPredData = current.actual_vs_predicted.map((pt) => ({
     ...pt,

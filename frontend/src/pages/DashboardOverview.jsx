@@ -25,6 +25,7 @@ import {
   Legend,
 } from 'recharts';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner } from '../components/FeedbackStates';
 
 function KpiCard({ title, value, subtitle, icon: Icon, accent = 'navy' }) {
   const accentClasses = {
@@ -34,7 +35,7 @@ function KpiCard({ title, value, subtitle, icon: Icon, accent = 'navy' }) {
     blue: 'bg-sky-50 text-sky-700',
   };
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+    <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs h-full flex flex-col justify-between">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-medium text-slate-500">{title}</p>
@@ -57,11 +58,11 @@ export default function DashboardOverview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchDashboard = async () => {
+  const fetchDashboard = async (force = false) => {
     setLoading(true);
     setError('');
     try {
-      const res = await api.getDashboard({ days, serverId, category });
+      const res = await api.getDashboard({ days, serverId, category, force });
       setData(res);
     } catch (err) {
       setError(err.message);
@@ -71,33 +72,20 @@ export default function DashboardOverview() {
   };
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboard(false);
   }, [days, serverId, category]);
 
   if (loading && !data) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64 gap-3 text-sm text-slate-600">
-        <RefreshCw className="w-6 h-6 text-emerald-600 animate-spin" />
-        <span>Loading cloud telemetry & ML analytics...</span>
-      </div>
-    );
+    return <PageSkeleton cards={7} charts={2} />;
   }
 
-  if (error) {
+  if (error && !data) {
     return (
-      <div className="p-5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 space-y-3">
-        <div className="font-semibold">Failed to load dashboard: {error}</div>
-        <p className="text-xs text-red-700">
-          Ensure the FastAPI backend is reachable at <code className="px-1 py-0.5 bg-red-100 rounded">/api/dashboard</code> (or configured via <code className="px-1 py-0.5 bg-red-100 rounded">VITE_API_BASE_URL</code>).
-        </p>
-        <button
-          onClick={fetchDashboard}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Retry
-        </button>
-      </div>
+      <ErrorBanner
+        title="Failed to load dashboard"
+        message={error}
+        onRetry={() => fetchDashboard(true)}
+      />
     );
   }
 
@@ -177,7 +165,7 @@ export default function DashboardOverview() {
           </div>
 
           <button
-            onClick={fetchDashboard}
+            onClick={() => fetchDashboard(true)}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
             title="Refresh data"
           >

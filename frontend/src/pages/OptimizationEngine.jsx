@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, Clock, ShieldAlert, ArrowRight, Sparkles } from 'lucide-react';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner, EmptyState } from '../components/FeedbackStates';
 
 const STATUS_BADGE = {
   pending: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -12,27 +13,31 @@ export default function OptimizationEngine({ onRecommendationsUpdated }) {
   const [data, setData] = useState(null);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
 
-  const load = async () => {
+  const load = async (force = false) => {
     setLoading(true);
+    setError('');
     try {
-      const res = await api.getRecommendations(statusFilter);
+      const res = await api.getRecommendations(statusFilter, force);
       setData(res);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    load();
+    load(false);
   }, [statusFilter]);
 
   const handleReview = async (recId, action) => {
     setBusyId(recId);
     try {
       await api.reviewRecommendation(recId, action);
-      await load();
+      await load(true);
       onRecommendationsUpdated?.();
     } finally {
       setBusyId(null);
@@ -40,7 +45,17 @@ export default function OptimizationEngine({ onRecommendationsUpdated }) {
   };
 
   if (loading && !data) {
-    return <div className="py-12 text-center text-sm text-slate-500">Loading optimization recommendations...</div>;
+    return <PageSkeleton cards={4} charts={0} />;
+  }
+
+  if (error && !data) {
+    return (
+      <ErrorBanner
+        title="Failed to load optimization recommendations"
+        message={error}
+        onRetry={() => load(true)}
+      />
+    );
   }
 
   const summary = data?.summary || {};

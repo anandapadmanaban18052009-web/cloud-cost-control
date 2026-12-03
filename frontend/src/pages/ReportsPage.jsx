@@ -1,20 +1,36 @@
 import React, { useEffect, useState } from 'react';
 import { FileDown, FileText, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner } from '../components/FeedbackStates';
 
 export default function ReportsPage() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadSummary = async (force = false) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.getReportSummary(force);
+      setSummary(res);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    api
-      .getReportSummary()
-      .then(setSummary)
-      .finally(() => setLoading(false));
+    loadSummary(false);
   }, []);
 
-  if (loading || !summary) {
-    return <div className="py-12 text-center text-sm text-slate-500">Preparing optimization report...</div>;
+  if (loading && !summary) {
+    return <PageSkeleton cards={4} charts={0} />;
+  }
+
+  if (error && !summary) {
+    return <ErrorBanner title="Failed to load report summary" message={error} onRetry={() => loadSummary(true)} />;
   }
 
   const recs = summary.recommendations || [];

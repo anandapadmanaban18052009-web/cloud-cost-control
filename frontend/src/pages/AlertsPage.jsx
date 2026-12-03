@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, AlertOctagon, AlertTriangle, Info, Check } from 'lucide-react';
 import { api } from '../api';
+import { PageSkeleton, ErrorBanner, EmptyState } from '../components/FeedbackStates';
 
 const SEV_STYLE = {
   Critical: {
@@ -27,29 +28,37 @@ export default function AlertsPage({ onAlertsUpdated }) {
   const [data, setData] = useState(null);
   const [severity, setSeverity] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const load = async () => {
+  const load = async (force = false) => {
     setLoading(true);
+    setError('');
     try {
-      const res = await api.getAlerts(severity);
+      const res = await api.getAlerts(severity, force);
       setData(res);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    load();
+    load(false);
   }, [severity]);
 
   const handleAck = async (id) => {
     await api.acknowledgeAlert(id);
-    await load();
+    await load(true);
     onAlertsUpdated?.();
   };
 
   if (loading && !data) {
-    return <div className="py-12 text-center text-sm text-slate-500">Loading smart alerts...</div>;
+    return <PageSkeleton cards={3} charts={0} />;
+  }
+
+  if (error && !data) {
+    return <ErrorBanner title="Failed to load smart alerts" message={error} onRetry={() => load(true)} />;
   }
 
   const s = data?.summary || {};
